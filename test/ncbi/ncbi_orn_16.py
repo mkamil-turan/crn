@@ -13,11 +13,12 @@ Bu örnekte:
   6. with bloğu bitince oturumun kapandığı gösterilir.
 
 Çıktılar: test/ncbi/cikti/ncbi_orn_16/
-Not: API_KEY aşağıda bir yer tutucudur. Gerçek anahtarınızla değiştirin ve kodu
-paylaşacaksanız anahtarı ortam değişkeninden okuyun. Anahtar hesabınızdan alınır:
+Not: API anahtarı NCBI_API_KEY ortam değişkeninden okunur, koda yazılmaz. Ayarlı
+değilse oturum anonim (3 istek/sn) çalışır. Anahtar hesabınızdan alınır:
 https://www.ncbi.nlm.nih.gov/account/settings/
 """
 import csv
+import os
 import time
 from pathlib import Path
 
@@ -29,7 +30,7 @@ from crn.fetch import Ncbi, NcbiSession
 CIKTI = Path(__file__).parent / "cikti" / "ncbi_orn_16"
 CIKTI.mkdir(parents=True, exist_ok=True)
 
-API_KEY = "this_is_an_api_key"
+API_KEY = os.environ.get("NCBI_API_KEY")
 GENLER = ["MYH7", "MYBPC3", "TNNT2", "TNNI3", "LMNA", "TPM1", "ACTC1", "MYL2", "MYL3", "PLN"]
 
 genler, rapor = [], []

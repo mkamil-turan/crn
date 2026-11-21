@@ -8,8 +8,8 @@ Bu örnekte:
   1. Sentetik bir contig FASTA'sı üretilir: rastgele arka plana bir gen düz,
      bir gen ters zincire yerleştirilir. Böylece doğru yanıt bilinir.
   2. FASTA okunur ve find_orfs ile iki zincir taranır.
-  3. İç içe ORF'lerden aynı stop kodonunu paylaşanların en uzunu bırakılır.
-  4. ORF'ler proteine çevrilir, FASTA ve TSV olarak kaydedilir.
+  3. Bulunan ORF'ler (aynı stop kodonunu paylaşan iç içe ORF'ler dahil) proteine çevrilir.
+  4. Proteinler FASTA, ORF bilgileri TSV olarak kaydedilir.
   5. Yerleştirilen genlerin bulunup bulunmadığı kontrol edilir.
 
 Çıktılar: test/sequence/cikti/seq_orn_3/
@@ -56,25 +56,10 @@ contig = DNA.from_fasta_file(fasta_yolu)[0]
 orflar = contig.find_orfs(minimum_length_of_orf=EN_KISA_ORF)
 print(f"{contig.name}: {len(contig)} nt, {len(orflar)} ORF (iç içe olanlar dahil)")
 
-
-# 3. Aynı stop'u paylaşan ORF'ler aynı genin farklı ATG'leridir; en uzunu tutulur.
-def stop_konumu(orf: DNA) -> tuple:
-    zincir = orf.features.first("orf_strand")
-    konum = orf.features.first("orf_end" if zincir == "+" else "orf_start")
-    return zincir, konum
-
-
-en_uzunlar: dict = {}
-for orf in orflar:
-    anahtar = stop_konumu(orf)
-    if anahtar not in en_uzunlar or len(orf) > len(en_uzunlar[anahtar]):
-        en_uzunlar[anahtar] = orf
-adaylar = sorted(en_uzunlar.values(), key=len, reverse=True)
-
-# 4. Proteine çevirme ve kaydetme. find_orfs diziyi zaten kodlayan yönde verir.
+# 3. Proteine çevirme ve kaydetme. find_orfs diziyi zaten kodlayan yönde verir.
 proteinler = []
 satirlar = []
-for orf in adaylar:
+for orf in orflar:
     protein = orf.transcription(template=False).translation()
     proteinler.append(protein)
     satirlar.append({
@@ -94,14 +79,14 @@ with open(CIKTI / "orf_tablosu.tsv", "w", newline="", encoding="utf-8") as dosya
     yazici.writeheader()
     yazici.writerows(satirlar)
 
-print(f"Benzersiz aday: {len(adaylar)}\n")
+print()
 print(f"{'ORF':<16}{'Konum':>14}  Z  Ç  {'aa':>4}  Başlangıç")
 for s in satirlar:
     konum = f"{s['baslangic']}-{s['bitis']}"
     print(f"{s['orf']:<16}{konum:>14}  {s['zincir']}  {s['cerceve']}  "
           f"{s['uzunluk_aa']:>4}  {s['protein'][:12]}")
 
-# 5. Doğrulama: yerleştirdiğimiz genler bulundu mu?
+# 4. Doğrulama: yerleştirdiğimiz genler bulundu mu?
 print()
 for ad, gen in (("HBB (+ zincir)", HBB), ("INS (- zincir)", INS)):
     beklenen = DNA(gen).transcription(template=False).translation().seq

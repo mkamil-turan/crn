@@ -6,7 +6,7 @@ tek bir FASTA dosyasında toplamak istiyorsunuz.
 Bu örnekte:
   1. Kodlayan zincirden mRNA yapılır (template=False).
   2. Aynı mRNA'nın kalıp zincirden de üretilebildiği gösterilir (template=True).
-  3. mRNA proteine çevrilir; sinyal peptidi ve A/B zincirleri dilimlenir.
+  3. mRNA proteine çevrilir.
   4. Ters transkripsiyonla cDNA yapılır, başlangıç dizisine dönülür.
   5. Bir mitokondri geni iki genetik kodla okunarak fark gösterilir.
   6. Tüm ürünler FASTA dosyasına yazılır.
@@ -42,23 +42,10 @@ kalip = kodlayan.complementary()
 print("\nKalıp zincir yönü:", kalip.strand.value[:2])
 print("Kalıptan aynı mRNA çıktı mı:", kalip.transcription(template=True) == mrna)
 
-# 3. Translasyon ve olgunlaşma. Bu sınırlar INS için bilinen dilimlerdir.
+# 3. Translasyon: stop kodonu protein dizisinde '*' olarak yazılır.
 protein = mrna.translation()
-protein.name = "INS_preproinsulin"
-sinyal = protein[:24]
-b_zinciri = protein[24:54]
-c_peptit = protein[54:89]
-a_zinciri = protein[89:110]
-for ad, parca in (("sinyal_peptidi", sinyal), ("B_zinciri", b_zinciri),
-                  ("C_peptidi", c_peptit), ("A_zinciri", a_zinciri)):
-    parca.name = f"INS_{ad}"
-
+protein.name = "INS_protein"
 print("\nProtein    :", protein)
-print("Sinyal     :", sinyal.seq)
-print("B zinciri  :", b_zinciri.seq)
-print("A zinciri  :", a_zinciri.seq)
-print("Sistein sayısı (A+B):", a_zinciri.seq.count("C") + b_zinciri.seq.count("C"),
-      "-> 3 disülfit bağı için 6 sistein gerekir")
 
 # 4. Ters transkripsiyon: ilk zincir cDNA, mRNA'ya antiparalel ve tümleyicidir.
 cdna = mrna.reverse_transcription()
@@ -90,5 +77,5 @@ for i, (a, b) in enumerate(zip(standart, mito)):
 
 # 6. Hepsini tek dosyada topla. Molekül tipleri farklı olsa da FASTA hepsini tutar.
 yol = CIKTI / "ins_urunleri.fasta"
-write_fasta([kodlayan, mrna, cdna, protein, sinyal, b_zinciri, c_peptit, a_zinciri], yol)
+write_fasta([kodlayan, mrna, cdna, protein], yol)
 print("\nYazıldı:", yol)

@@ -1,6 +1,6 @@
 """Örnek 1: İlk dizini tanımla, not ekle, kaydet ve geri oku.
 
-Senaryo: Laboratuvarda çalıştığınız insan HBB (beta-globin) kodlayan dizisini
+Senaryo: Laboratuvarda çalıştığınız insan HBB (beta-globin) kodlayıcı dizisini (CDS)
 bilgisayarda tutmak istiyorsunuz. Dizinin yanında gen adı, organizma ve deney
 notlarını da saklamak gerekiyor.
 
@@ -34,7 +34,6 @@ hbb = DNA(
 print("Dizi       :", hbb)
 print("Uzunluk    :", len(hbb), "nt")
 print("İlk kodon  :", hbb[:3].seq)
-print("EcoRI var mı (GAATTC):", "GAATTC" in hbb)
 
 # 2. Alfabe denetimi: yazım hataları analize sızmadan yakalanır.
 try:
@@ -63,7 +62,8 @@ print("\nDizi aynı mı     FASTA:", fastadan == hbb, "| CRN:", crnden == hbb)
 print("Sınıf            FASTA:", type(fastadan).__name__, "| CRN:", type(crnden).__name__)
 print("Gen notu         FASTA:", fastadan.features.first("gene"),
       "| CRN:", crnden.features.first("gene"))
-print("Tüm notlar (CRN) :", crnden.features.get("note"))
+print("Notlar           FASTA:", fastadan.features.get("note"),
+      "| CRN:", crnden.features.get("note"))
 
 # 6. Bozuk dosya. Tek bayt değişse bile sağlama toplamı (CRC32) bunu yakalar.
 bozuk_yolu = CIKTI / "hbb_bozuk.crn"
