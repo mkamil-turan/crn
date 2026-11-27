@@ -1,65 +1,40 @@
-"""Örnek 6: Bütün hastalıkların karşılaştırması ve yöntemin kalibrasyonu.
+"""Örnek 6: Altı hastalık grubunun diferansiyel kodon kullanımı.
 
-Önceki örnekler hastalıkları tek tek inceledi. Burada iki büyük soru sorulur:
+Senaryo: Hangi hastalık gen grupları, kontrol genlerinden aile düzeyinde kodon tercihi
+bakımından ayrılıyor?
 
-Soru 1: Fisher testine ne kadar güvenebiliriz?
-    Kontrol havuzu, biyolojik olarak anlamlı bir ayrım içermeyen rastgele iki gruba
-    bölünür. Doğru çalışan bir test burada neredeyse hiç kodon bulmamalıdır, çünkü
-    gruplar arasında gerçek fark yoktur. Fisher'ın burada bulduğu her şey yanlış
-    pozitiftir. Aynı bölünmeler gen düzeyinde permütasyona da verilir.
-
-Soru 2: Hangi hastalık kontrolden gerçekten ayrılıyor?
-    Her hastalık aynı akıştan geçirilir: eşleştirilmiş kontrol, Fisher, permütasyon, CUB
-    parametreleri. Sonuçlar tek tablo ve ısı haritasında özetlenir. Fisher sayıları
-    yalnızca karşılaştırma içindir; bir bulgu ancak permütasyondan ya da gen düzeyi
-    parametre testinden geçerse sayılır.
-
-Isı haritası nasıl okunur: Her hücre Cliff deltadır. Kırmızı, parametrenin hastalık
-genlerinde yüksek olduğunu, mavi düşük olduğunu gösterir. Yıldız q<0.05 demektir.
+Bu örnekte:
+  1. HPO'dan altı hastalık grubu alınır: spinoserebellar ataksi (SCA), Charcot-Marie-Tooth
+     (CMT), retinitis pigmentosa (RP), yetişkin başlangıçlı nörodejenerasyon (ND), otizm
+     ve şizofreni.
+  2. Kontrol olarak HPO'da fenotip notu olan, ama sinir sistemi ve göz anormalliği
+     terimleriyle ilişkili olmayan genler alınır; hastalık genleri kontrolden çıkarılır.
+  3. Her grup kontrolle ayrı ayrı karşılaştırılır: aile düzeyinde Fisher testi ve gen
+     etiketlerinin 5000 kez karıştırılmasıyla permütasyon.
+  4. Sonuçlar tabloya yazılır; grup başına toplam kodon, Fisher'a göre anlamlı kodonların yönü ve sağlam
+     kodonların OR değerleri ayrıca listelenir.
 
 Çıktılar: test/dco/cikti/dco_6/
-Not: Hastalık başına ayrı analiz klasörleri ve ayrıntılı tablolar da üretilir.
+Not: Fisher sayıları yalnızca karşılaştırma içindir; bir kodon ancak hem Fisher'dan hem
+permütasyondan geçerse sağlam sayılır. Kontrol grubu gen uzunluğuna ve GC içeriğine göre
+eşleştirilmemiştir. Dış veri (HPO, GENCODE) yalnızca ilk çalıştırmada indirilir.
 """
-import contextlib
-import io
-import random
 import re
 import warnings
 from pathlib import Path
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-import numpy as np
-from matplotlib.colors import LinearSegmentedColormap
-
+from crn import write_crn_list
 from crn.cub import DifferentialCodonUsage
-from dco_ortak import CIKTI, ILISKI, PARAMETRELER, TOHUM, Hpo, analiz, gen_al, hazirla, paketle
+from crn.fetch import Hpo
 
-KLASOR = CIKTI / "dco_6"
-KLASOR.mkdir(parents=True, exist_ok=True)
-BOLUNME = 12
+CIKTI = Path(__file__).parent / "cikti" / "dco_6"
+CIKTI.mkdir(parents=True, exist_ok=True)
 
-k = hazirla()
+TOHUM = 2026
+PERMUTASYON = 5000
+ILISKI = ["MENDELIAN", "POLYGENIC"]
+KONTROL_DISI = ["Abnormality of the nervous system", "Abnormality of the eye"]
 
-# --- Soru 1: kalibrasyon ------------------------------------------------------------
-print(f"KALİBRASYON: kontrol havuzu {BOLUNME} kez rastgele ikiye bölünüyor (grup başına 70 gen)")
-print("Gerçek fark yoktur, yani bulunan her anlamlı kodon yanlış pozitiftir.\n")
-fisher_sayilari, perm_sayilari = [], []
-for tohum in range(BOLUNME):
-    secim = random.Random(tohum).sample(k.havuz, 140)
-    paket = KLASOR / "kalibrasyon.crn"
-    paketle({"a": secim[:70], "b": secim[70:]}, paket)
-    dcu = DifferentialCodonUsage.from_crn(paket, "a", "b")
-    fisher_sayilari.append(sum(s["significant"] for s in dcu.table("family")))
-    perm_sayilari.append(sum(s["perm_q"] < .05 for s in dcu.permutation("family", n=1000, seed=TOHUM)))
-paket.unlink()
-print(f"Fisher, aile düzeyi anlamlı kodon: ortalama {np.mean(fisher_sayilari):.1f}/59, "
-      f"en çok {max(fisher_sayilari)}/59, bölünmeler: {fisher_sayilari}")
-print(f"Permütasyon:                      ortalama {np.mean(perm_sayilari):.1f}/59, "
-      f"en çok {max(perm_sayilari)}/59\n")
-
-# --- Soru 2: hastalıklar -------------------------------------------------------------
 GRUPLAR = {
     "SCA": dict(disease=re.compile("spinocerebellar ataxia", re.I), association=ILISKI),
     "CMT": dict(disease=re.compile("charcot-marie-tooth", re.I), association=ILISKI),
@@ -70,50 +45,50 @@ GRUPLAR = {
     "Sizofreni": dict(term="Schizophrenia"),
 }
 
-sonuclar = {}
+
+def gen_adi(gen):
+    return gen.features.first("gene_name") or gen.name
+
+
+hpo = Hpo(verbose=False)
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore")                    # kodlamayan genler sessizce düşer
+    havuz = hpo.to_genes("Phenotypic abnormality", exclude=KONTROL_DISI)
+print(f"Kontrol havuzu: {len(havuz)} gen\n")
+
+sonuclar = []
+ayrinti = []
+print(f"{'Grup':<11}{'Gen':>5}{'Kontrol':>9}{'Fisher (aile)':>15}{'Sağlam':>8}  Sağlam kodonlar")
 for ad, filtre in GRUPLAR.items():
-    genler = gen_al(k, **filtre)
-    with contextlib.redirect_stdout(io.StringIO()):     # ayrıntılar kendi klasörlerinde
-        sonuclar[ad] = analiz(k, ad, genler, f"dco_6_{ad}")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        hasta = hpo.to_genes(**filtre)
+    hasta_adlari = {gen_adi(g) for g in hasta}
+    kontrol = [g for g in havuz if gen_adi(g) not in hasta_adlari]
 
-print(f"{'Hastalık':<11}{'Gen':>5}{'Hastalık':>10}{'Fisher':>8}{'Sağlam':>8}{'Anlamlı param':>15}  En büyük etki")
-tablo = []
-for ad, s in sonuclar.items():
-    anlamli = [p["parametre"] for p in s.param if p["q"] < .05]
-    enb = max(s.param, key=lambda p: abs(p["delta"]))
-    print(f"{ad:<11}{len(s.hasta):>5}{s.klinik['hastalik']:>10}{s.fisher_aile:>8}{len(s.saglam):>8}"
-          f"{len(anlamli):>15}  {enb['parametre']} delta {enb['delta']:+.2f} (q {enb['q']:.2f})")
-    tablo.append({"hastalik": ad, "gen": len(s.hasta), "hastalik_kaydi": s.klinik["hastalik"],
-                  "fisher_aile": s.fisher_aile, "permutasyon_saglam": len(s.saglam),
-                  "saglam_kodonlar": "|".join(x["codon"] for x in s.saglam),
-                  "anlamli_parametreler": "|".join(anlamli), "en_buyuk_etki": enb["parametre"],
-                  "delta": round(enb["delta"], 3), "q": round(enb["q"], 4)})
-Hpo.write_tsv(tablo, KLASOR / "ozet.tsv")
+    liste = []
+    for grup, genler in ((ad, hasta), ("kontrol", kontrol)):
+        for gen in genler:
+            gen.features.set("group", grup)
+            liste.append(gen)
+    paket = CIKTI / f"{ad}_kontrol.crn"
+    write_crn_list(liste, paket)
 
-# --- Isı haritası --------------------------------------------------------------------
-# Renk polariteyi taşır: mavi düşük, kırmızı yüksek, gri orta nokta "fark yok" demektir.
-# Sayılar her hücrede yazılıdır, yani renk görülemese de tablo okunabilir.
-adlar, parametreler = list(sonuclar), list(PARAMETRELER)
-degerler = np.array([[next(p["delta"] for p in sonuclar[a].param if p["parametre"] == q) for a in adlar]
-                     for q in parametreler])
-qler = np.array([[next(p["q"] for p in sonuclar[a].param if p["parametre"] == q) for a in adlar]
-                 for q in parametreler])
-renk = LinearSegmentedColormap.from_list("mavi_kirmizi", ["#2a78d6", "#f0efec", "#e34948"])
-fig, ax = plt.subplots(figsize=(8.5, 6.5))
-ax.imshow(degerler, cmap=renk, vmin=-.6, vmax=.6, aspect="auto")
-ax.set_xticks(range(len(adlar)), [f"{a}\n{len(sonuclar[a].hasta)} gen" for a in adlar])
-ax.set_yticks(range(len(parametreler)), parametreler)
-ax.tick_params(length=0)
-ax.xaxis.tick_top()
-for kenar in ax.spines.values():
-    kenar.set_visible(False)
-for i in range(len(parametreler)):
-    for j in range(len(adlar)):
-        ax.text(j, i, f"{degerler[i, j]:+.2f}{' *' if qler[i, j] < .05 else ''}", ha="center", va="center",
-                fontsize=10, color="#1a1a19")
-ax.set_title("Hastalık genleri ve eşleştirilmiş kontroller: Cliff delta", pad=44, fontsize=12, loc="left")
-fig.text(.01, .01, "Kırmızı: hastalıkta yüksek. Mavi: hastalıkta düşük. *: q<0.05. L ve GC eşleştirildiği için ~0 beklenir.",
-         fontsize=9, color="#555555")
-fig.tight_layout(rect=(0, .03, 1, 1))
-fig.savefig(KLASOR / "etki_isi_haritasi.png", dpi=150)
-print(f"\nÇıktılar: {KLASOR}")
+    dcu = DifferentialCodonUsage.from_crn(paket, ad, "kontrol")
+    fisher = len(dcu.significant("family"))
+    saglam = dcu.robust("family", n=PERMUTASYON, seed=TOHUM)
+    kodonlar = ", ".join(s["codon"] for s in saglam)
+    print(f"{ad:<11}{len(dcu.a):>5}{len(dcu.b):>9}{fisher:>15}{len(saglam):>8}  {kodonlar or '-'}")
+    anlamli = dcu.significant("family")
+    ayrinti.append((ad, dcu.a.total_codons(), dcu.b.total_codons(), len(anlamli), sum(r["odds_ratio"] > 1 for r in anlamli),
+                    [(r["codon"], r["amino_acid"], r["odds_ratio"], r["perm_q"]) for r in saglam]))
+    sonuclar.append({"grup": ad, "gen": len(dcu.a), "kontrol": len(dcu.b), "fisher_aile": fisher,
+                     "saglam": len(saglam), "saglam_kodonlar": kodonlar})
+
+print(f"\n{'Grup':<11}{'Grup kodon':>12}{'Kontrol kodon':>15}{'Fisher':>8}{'OR>1':>6}")
+for ad, ka, kb, n, yon, sag in ayrinti:
+    print(f"{ad:<11}{ka:>12,}{kb:>15,}{n:>8}{yon:>6}")
+    for kod, aa, oran, perm_q in sag:
+        print(f"    sağlam {kod} ({aa}) OR {oran:.2f}, permütasyon q {perm_q:.3f}")
+Hpo.write_tsv(sonuclar, CIKTI / "ozet.tsv")
+print("\nÇıktılar:", CIKTI)
