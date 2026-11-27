@@ -433,7 +433,7 @@ class RNA(NucleicAcid):
 
     def match_orf(self, protein: PRT | str,
                   genetic_code: GeneticCode = GeneticCode.STANDARD) -> Optional[RNA]:
-        """Çevirisi ``protein`` ile birebir aynı olan ORF'yi (AUG ... stop) bulur.
+        """Çevirisi ``protein`` ile birebir aynı olan ORF'yi (başlangıç kodonu ... stop) bulur.
 
         Yalnızca RNA'nın kendi zincirine bakılır; sondaki stop simgesi iki
         tarafta da yok sayılır. Birden çok ORF uyarsa en baştaki seçilir.
@@ -445,19 +445,19 @@ class RNA(NucleicAcid):
             ``cds`` = ``(1, uzunluk)`` yazılır, ``utr5`` ve ``utr3`` silinir.
         """
         target = (protein.seq if isinstance(protein, PRT) else protein.upper()).rstrip(STOP_SYMBOL)
-        if not target or STOP_SYMBOL in target:
+        if not target.startswith("M") or STOP_SYMBOL in target:
             return None
         seq = self.seq_5to3()
         table = genetic_code.table
-        wanted = target + STOP_SYMBOL
+        wanted = target[1:] + STOP_SYMBOL
 
         best = None
         for frame in range(3):
             translated = "".join(table.get(seq[i:i + 3], "X") for i in range(frame, len(seq) - 2, 3))
-            at = translated.find(wanted)
+            at = translated.find(wanted, 1)
             while at != -1:
-                start = frame + 3 * at
-                if seq[start:start + 3] == "AUG":
+                start = frame + 3 * (at - 1)
+                if seq[start:start + 3] in genetic_code.starts:
                     if best is None or start < best:
                         best = start
                     break
@@ -465,7 +465,7 @@ class RNA(NucleicAcid):
         if best is None:
             return None
 
-        end = best + 3 * len(wanted)
+        end = best + 3 * (len(wanted) + 1)
         mrna = RNA(seq[best:end], name=self.name, genomic_strand=self.genomic_strand)
         mrna.features = self.features.copy()
         mrna.features.remove("utr5")
