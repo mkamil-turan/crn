@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}{{ op.title }}{% endblock %}
+
+{% macro field_input(f, value) %}
+  {% set fid = "f-" ~ f.name %}
+  {% if f.kind == "check" %}
+    <div class="form-check mt-md-4">
+      <input class="form-check-input" type="checkbox" id="{{ fid }}" name="{{ f.name }}" {% if value %}checked{% endif %}>
+      <label class="form-check-label" for="{{ fid }}">{{ f.label }}</label>
+    </div>
+  {% elif f.kind == "multi" %}
+    <label class="form-label d-block">{{ f.label }}</label>
+    <div class="d-flex flex-wrap gap-3">
+      {% for key, text in f.choices %}
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" id="{{ fid }}-{{ loop.index }}" name="{{ f.name }}"
+               value="{{ key }}" {% if value and key in value %}checked{% endif %}>
+        <label class="form-check-label" for="{{ fid }}-{{ loop.index }}">{{ text }}</label>
+      </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <label class="form-label" for="{{ fid }}">{{ f.label }}{% if f.required %} <span class="text-danger">*</span>{% endif %}</label>
+    {% if f.kind == "textarea" %}
+      <textarea class="form-control font-monospace" id="{{ fid }}" name="{{ f.name }}" rows="4"
+                placeholder="{{ f.placeholder }}">{{ value or "" }}</textarea>
+    {% elif f.kind == "select" %}
+      <select class="form-select" id="{{ fid }}" name="{{ f.name }}">
+        {% for key, text in f.choices %}
+        <option value="{{ key }}" {% if (value or "") == key %}selected{% endif %}>{{ text }}</option>
+        {% endfor %}
+      </select>
+    {% elif f.kind == "file" %}
+      <input class="form-control" type="file" id="{{ fid }}" name="{{ f.name }}" accept="{{ f.accept }}">
+    {% else %}
+      <input class="form-control" id="{{ fid }}" name="{{ f.name }}"
+             type="{{ 'number' if f.kind in ('int', 'float') else 'text' }}"
+             {% if f.kind == "float" %}step="any"{% endif %}
+             value="{{ '' if value is none else value }}" placeholder="{{ f.placeholder }}">
+    {% endif %}
+  {% endif %}
+  {% if f.help %}<div class="form-text">{{ f.help }}</div>{% endif %}
+{% endmacro %}
+
+{% macro downloads(items) %}
+  {% for d in items %}
+  <a class="btn btn-sm btn-outline-secondary" download="{{ d.filename }}" href="{{ d.uri }}">{{ d.label }}</a>
+  {% endfor %}
+{% endmacro %}
+
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ url_for('index') }}">crn</a></li>
+    <li class="breadcrumb-item">{{ groups[op.group] }}</li>
+    <li class="breadcrumb-item active" aria-current="page">{{ op.title }}</li>
+  </ol>
+</nav>
+<h1 class="h3">{{ op.title }}</h1>
+<p class="text-muted">{{ op.summary }}</p>
+
+<form method="post" enctype="multipart/form-data" class="card card-body mb-4" id="op-form">
+  {% for g in groups_of_fields %}
+    {% if g.title %}<h2 class="h6 text-uppercase text-muted mt-2 mb-2 small">{{ g.title }}</h2>{% endif %}
+    <div class="row g-3 mb-3">
+      {% for f in g.fields %}
+      <div class="col-md-{{ f.width }}">{{ field_input(f, values.get(f.name)) }}</div>
+      {% endfor %}
+    </div>
+  {% endfor %}
+  <div class="d-flex align-items-center gap-3">
+    <button type="submit" class="btn btn-primary" id="run">Çalıştır</button>
+    <span class="small text-muted d-none" id="busy">
+      <span class="spinner-border spinner-border-sm" role="status"></span>
+      Hesaplanıyor{% if op.slow %}; gen indirme ve permütasyon birkaç dakika sürebilir{% endif %}…
+    </span>
+  </div>
+</form>
+
+{% if error %}
+<div class="alert alert-danger"><strong>Hata:</strong> {{ error }}</div>
+{% endif %}
+
+{% if result %}
+<section id="result">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h2 class="h4 mb-0">{{ result.title }}</h2>
+    {% if result.pdf %}
+    <a class="btn btn-danger" download="{{ result.pdf.filename }}" href="{{ result.pdf.uri }}">PDF olarak indir</a>
+    {% endif %}
+  </div>
+  {% for note in result.notes %}<div class="alert alert-info py-2 small">{{ note }}</div>{% endfor %}
+  {% for w in result.warnings %}<div class="alert alert-warning py-2 small">{{ w }}</div>{% endfor %}
+
+  {% for block in result.blocks %}
+  <div class="card mb-4">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <span class="fw-semibold">{{ block.title }}</span>
+      <span class="d-flex gap-1">{{ downloads(block.downloads) }}</span>
+    </div>
+    <div class="card-body">
+    {% if block.kind == "table" %}
+      <div class="table-responsive result-table">
+        <table class="table table-sm table-striped table-hover mb-0">
+          <thead class="table-light"><tr>{% for c in block.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+          <tbody>
+          {% for row in block.rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="small text-muted mt-2">
+        {% if block.truncated %}İlk {{ block.rows|length }} satır gösteriliyor (toplam {{ block.total }}); tamamı TSV dosyasında.
+        {% else %}{{ block.total }} satır{% endif %}
+      </div>
+    {% elif block.kind == "figure" %}
+      <img class="img-fluid d-block mx-auto result-figure" src="{{ block.png_uri }}" alt="{{ block.title }}">
+    {% elif block.kind == "sequences" %}
+      {% for name, text, length in block.records %}
+      <div class="mb-3">
+        <div class="small fw-semibold">&gt;{{ name }} <span class="text-muted fw-normal">({{ length }})</span></div>
+        <pre class="sequence">{{ text }}</pre>
+        {% if length > text|length %}<div class="small text-muted">İlk {{ text|length }} karakter gösteriliyor; tamamı FASTA dosyasında.</div>{% endif %}
+      </div>
+      {% endfor %}
+    {% elif block.kind == "text" %}
+      <pre class="result-text">{{ block.text }}</pre>
+    {% else %}
+      <p class="small text-muted mb-0">Sağdaki düğmeyle indirin.</p>
+    {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById("op-form").addEventListener("submit", function () {
+    document.getElementById("run").disabled = true;
+    document.getElementById("busy").classList.remove("d-none");
+  });
+  {% if result or error %}
+  document.getElementById("{{ 'result' if result else 'op-form' }}").scrollIntoView({behavior: "smooth"});
+  {% endif %}
+</script>
+{% endblock %}

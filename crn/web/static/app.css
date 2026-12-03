@@ -1,0 +1,9 @@
+.result-table { max-height: 70vh; overflow: auto; }
+.result-table thead th { position: sticky; top: 0; z-index: 1; white-space: nowrap; }
+.result-table td { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.result-figure { max-height: 75vh; }
+pre.sequence, pre.result-text {
+  max-height: 40vh; overflow: auto; white-space: pre-wrap; word-break: break-all;
+  background: #f8f9fa; border: 1px solid #dee2e6; border-radius: .25rem; padding: .5rem; font-size: .8rem;
+}
+pre.result-text { word-break: normal; }

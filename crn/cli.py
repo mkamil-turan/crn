@@ -165,12 +165,24 @@ def _parse_text(text: str, name: str) -> List[Sequence]:
     return [Sequence("".join(text.split()).upper(), name=name)]
 
 
+def _is_file(spec: str) -> bool:
+    """``spec`` var olan bir dosyanın adı mı; sembol listesi gibi uzun metinlerde de hata vermez.
+
+    İşletim sistemi dosya adını 255 bayta sınırlar; uzun bir gen listesi bu sınırı aşınca
+    ``Path.is_file`` ``OSError`` verir. Bu durumda girdi dosya değil, metindir.
+    """
+    try:
+        return Path(spec).is_file()
+    except (OSError, ValueError):
+        return False
+
+
 def _read_sequences(spec: str, index: int) -> List[Sequence]:
     """Tek bir dizi girdisini okur: stdin, dosya ya da doğrudan dizi."""
     name = f"seq{index}"
     if spec == "-":
         return _parse_text(_read_stdin("dizi"), name)
-    if Path(spec).is_file():
+    if _is_file(spec):
         if spec.endswith(".crn"):
             items = _load_crn(spec)
             if any(isinstance(item, Gene) for item in items):
@@ -249,9 +261,9 @@ def _symbols(spec: str) -> List[str] | None:
     """Girdi sembol listesiyse sembolleri, ``.crn`` dosyasıysa None döndürür."""
     if spec == "-":
         return _read_stdin("gen listesi").split()
-    if spec.endswith(".crn") and Path(spec).is_file():
+    if spec.endswith(".crn") and _is_file(spec):
         return None
-    if Path(spec).is_file():
+    if _is_file(spec):
         return Path(spec).read_text(encoding="utf-8").split()
     if spec.endswith(".crn"):
         raise FileNotFoundError(f"Dosya yok: {spec}")
@@ -307,7 +319,7 @@ def _reference_sets(args: argparse.Namespace) -> Dict[str, Any]:
     for key in ("reference", "background", "host", "genome"):
         spec = getattr(args, key, None)
         if spec:
-            result[key] = _cub([spec], args)
+            result[key] = _cub(spec if isinstance(spec, list) else [spec], args)
     if getattr(args, "trna", None):
         from crn.cub import read_trna_counts
         result["trna_counts"] = read_trna_counts(args.trna)

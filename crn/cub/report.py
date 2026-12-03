@@ -145,7 +145,7 @@ def plot_correlations(cub: CUB, columns: Optional[Sequence[str]] = None,
 
     Örn. ``plot_correlations(cub, reference=high)`` CAI'yi de ekler.
     """
-    from crn.cub._plotting import PLOT_LABEL_SIZE, axes, save
+    from crn.cub._plotting import PLOT_LABEL_SIZE, axes, comma, save
     rows = summary_table(cub, **summary_kwargs)
     names, matrix = correlation_matrix(rows, columns)
     if not names:
@@ -162,7 +162,7 @@ def plot_correlations(cub: CUB, columns: Optional[Sequence[str]] = None,
             for j in range(len(names)):
                 r = matrix[i][j]
                 if not math.isnan(r):
-                    ax.text(j, i, f"{r:.2f}", ha="center", va="center", fontsize=6,
+                    ax.text(j, i, comma(f"{r:.2f}").replace("-", "−"), ha="center", va="center", fontsize=6,
                             color="white" if abs(r) > 0.55 else "#222222")
     ax.figure.colorbar(image, ax=ax, label="Pearson r", fraction=0.045, pad=0.03)
     ax.set_title("CUB indeksleri korelasyonu")

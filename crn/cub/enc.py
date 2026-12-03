@@ -74,7 +74,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Tuple
 from crn.cub.core import CUB
 from crn.cub.composition import Composition
 from crn.cub._plotting import (PLOT_POINT_STYLE, PLOT_CURVE_STYLE, PLOT_GUIDE_STYLE,
-                               PLOT_LABEL_SIZE, Groups, axes as _axes, save, scatter, histogram)
+                               PLOT_LABEL_SIZE, Groups, axes as _axes, comma, save, scatter, histogram)
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -290,8 +290,8 @@ class EffectiveCodons:
         ax.plot([low, high], [low, high], label="y = x", **PLOT_GUIDE_STYLE)
         if not math.isnan(data["slope"]):
             ax.plot([low, high], [data["slope"] * v + data["intercept"] for v in (low, high)],
-                    label=f"y = {data['slope']:.4f}x + {data['intercept']:.4f}, "
-                          f"R² = {data['r2']:.4f}", **PLOT_CURVE_STYLE)
+                    label=comma(f"y = {data['slope']:.4f}x + {data['intercept']:.4f}, "
+                                f"R² = {data['r2']:.4f}"), **PLOT_CURVE_STYLE)
         ax.set(xlim=(low, high), ylim=(low, high), xlabel="GC3", ylabel="GC12",
                title="Nötrallik grafiği")
         ax.legend(loc="upper left", frameon=False, fontsize=8)

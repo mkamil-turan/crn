@@ -215,6 +215,9 @@ def _power10(value: float) -> float:
     return 10.0 ** value if value > -320 else 0.0
 
 
+_LEVEL_NAMES = {"global": "genel", "family": "aile", "subfamily": "alt aile"}
+
+
 class DifferentialCodonUsage:
     """İki gen grubu arasında kodon kodon diferansiyel kullanım testi.
 
@@ -719,14 +722,12 @@ class DifferentialCodonUsage:
         ax.axhline(-math.log10(q), **_plotting.PLOT_GUIDE_STYLE)
         ax.axvline(0, **_plotting.PLOT_GUIDE_STYLE)
         if labels:
-            for r in rows:
-                if r["significant"]:
-                    ax.annotate(r["codon"], (r["log2_or"], -r["log10_q"]), xytext=(2, 2),
-                                textcoords="offset points", fontsize=_plotting.PLOT_LABEL_SIZE,
-                                color="#333333")
+            _plotting.place_labels(ax, [(r["log2_or"], -r["log10_q"], r["codon"])
+                                        for r in rows if r["significant"]],
+                                   fontsize=_plotting.PLOT_LABEL_SIZE)
         ax.set_xlabel(f"log2 OR ({self.name_b} ← → {self.name_a})")
         ax.set_ylabel("−log10 q")
-        ax.set_title(f"Diferansiyel kodon kullanımı ({level})")
+        ax.set_title(f"Diferansiyel kodon kullanımı ({_LEVEL_NAMES.get(level, level)})")
         _plotting.group_legend(ax, handles)
         return _plotting.save(ax, file_name)
 

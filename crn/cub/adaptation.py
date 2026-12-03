@@ -188,12 +188,12 @@ class Adaptation:
         gösterir. Kesikli çizgi ortalamadır. ``groups`` verilirse çubuklar
         gruplara göre renkli ve yığılmış çizilir.
         """
-        from crn.cub._plotting import PLOT_GUIDE_STYLE, axes, histogram, save
+        from crn.cub._plotting import PLOT_GUIDE_STYLE, axes, comma, histogram, save
         ax = axes(ax)
         values = [(p["gene"], p["cai"]) for p in self.cai_points()]
         if values:
             mean = sum(v for _, v in values) / len(values)
-            ax.axvline(mean, label=f"ortalama = {mean:.3f}", **PLOT_GUIDE_STYLE)
+            ax.axvline(mean, label=comma(f"ortalama = {mean:.3f}"), **PLOT_GUIDE_STYLE)
             ax.legend(loc="upper left", frameon=False, fontsize=8)
             histogram(ax, self.cub, values, bins, groups, range=(0, 1))
         ax.set(xlim=(0, 1), xlabel="CAI", ylabel="Gen sayısı", title="CAI dağılımı")

@@ -185,7 +185,7 @@ class CorrespondenceAnalysis:
             labels: True ise noktaların yanına gen sembolü yazılır.
             groups: Genleri gruplara göre renklendirir (ör. ``"organism"``).
         """
-        from crn.cub._plotting import PLOT_GUIDE_STYLE, axes, save, scatter
+        from crn.cub._plotting import PLOT_GUIDE_STYLE, axes, comma, save, scatter
         if max(x_axis, y_axis) > len(self.eigenvalues):
             raise ValueError(f"yalnızca {len(self.eigenvalues)} eksen var")
         ax = axes(ax)
@@ -194,8 +194,8 @@ class CorrespondenceAnalysis:
         ax.axhline(0.0, **PLOT_GUIDE_STYLE)
         ax.axvline(0.0, **PLOT_GUIDE_STYLE)
         scatter(ax, self.cub, points, groups, labels)
-        ax.set(xlabel=f"Eksen {x_axis} (%{self._inertia[xi] * 100:.1f})",
-               ylabel=f"Eksen {y_axis} (%{self._inertia[yi] * 100:.1f})",
+        ax.set(xlabel=comma(f"Eksen {x_axis} (%{self._inertia[xi] * 100:.1f})"),
+               ylabel=comma(f"Eksen {y_axis} (%{self._inertia[yi] * 100:.1f})"),
                title="Uyum çözümlemesi (COA)")
         return save(ax, file_name)
 
